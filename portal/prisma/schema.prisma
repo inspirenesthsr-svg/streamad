@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String        @id @default(cuid())
+  email          String        @unique
+  password       String
+  name           String?
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Organization {
+  id        String     @id @default(cuid())
+  name      String
+  users     User[]
+  devices   Device[]
+  media     Media[]
+  playlists Playlist[]
+  schedules Schedule[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Device {
+  id             String       @id @default(cuid())
+  name           String
+  uid            String       @unique
+  status         String       @default("offline")
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  schedules      Schedule[]
+  lastSeen       DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Media {
+  id             String         @id @default(cuid())
+  filename       String
+  url            String
+  type           String
+  duration       Int            @default(10)
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  playlistItems  PlaylistItem[]
+  createdAt      DateTime       @default(now())
+}
+
+model Playlist {
+  id             String         @id @default(cuid())
+  name           String
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  items          PlaylistItem[]
+  schedules      Schedule[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model PlaylistItem {
+  id         String   @id @default(cuid())
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id])
+  mediaId    String
+  media      Media    @relation(fields: [mediaId], references: [id])
+  order      Int
+  duration   Int
+}
+
+model Schedule {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  playlistId     String
+  playlist       Playlist     @relation(fields: [playlistId], references: [id])
+  deviceId       String?
+  device         Device?      @relation(fields: [deviceId], references: [id])
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
