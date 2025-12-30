@@ -47,14 +47,24 @@ export async function GET(req: Request) {
             return NextResponse.json({ playlist: [] });
         }
 
-        const playlist = activeSchedule.playlist.items.map(item => ({
+        const playlistData = activeSchedule.playlist;
+
+        const playlist = playlistData.items.map(item => ({
             id: item.id,
             url: item.media.url, // URL path
             type: item.media.type,
             duration: item.duration
         }));
 
-        return NextResponse.json({ playlist });
+        return NextResponse.json({
+            playlist,
+            config: {
+                loop: playlistData.loop,
+                scaling: playlistData.scaling,
+                transition: playlistData.transition,
+                audioEnabled: playlistData.audioEnabled
+            }
+        });
 
     } catch (e) {
         console.error(e);

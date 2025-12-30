@@ -21,6 +21,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+    console.log("POST /api/media started");
     const session = await auth();
     if (!session?.user || !(session.user as any).organizationId) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -38,6 +39,9 @@ export async function POST(req: Request) {
 
     try {
         const uploadDir = path.join(process.cwd(), "public/uploads");
+        // Ensure directory exists
+        // await mkdir(uploadDir, { recursive: true }); // imports needed
+
         await writeFile(path.join(uploadDir, filename), buffer);
 
         const media = await prisma.media.create({
@@ -52,7 +56,7 @@ export async function POST(req: Request) {
 
         return NextResponse.json(media);
     } catch (e) {
-        console.error(e);
-        return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+        console.error("Upload error:", e);
+        return NextResponse.json({ error: "Upload failed: " + (e as Error).message }, { status: 500 });
     }
 }

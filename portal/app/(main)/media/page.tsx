@@ -1,8 +1,9 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import CreatePlaylistForm from "./create-form";
+import UploadMediaForm from "./upload-form";
+import MediaGrid from "./media-grid";
 
-export default async function CreatePlaylistPage() {
+export default async function MediaPage() {
     const session = await auth();
     const media = await prisma.media.findMany({
         where: {
@@ -13,8 +14,11 @@ export default async function CreatePlaylistPage() {
 
     return (
         <div className="min-h-screen bg-gray-50 p-8">
-            <h1 className="text-2xl font-bold mb-6 text-black">Create Playlist</h1>
-            <CreatePlaylistForm mediaList={media} />
+            <h1 className="text-2xl font-bold mb-6 text-black">Media Library</h1>
+
+            <UploadMediaForm />
+
+            <MediaGrid media={media} />
         </div>
     );
 }

@@ -20,7 +20,7 @@ export default async function PlaylistsPage() {
         <div className="min-h-screen bg-gray-50 p-8">
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-2xl font-bold text-black">Playlists</h1>
-                <Link href="/dashboard/playlists/create" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                <Link href="/playlists/create" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
                     Create Playlist
                 </Link>
             </div>
@@ -32,7 +32,7 @@ export default async function PlaylistsPage() {
                         <p className="text-gray-500">{playlist._count.items} items</p>
                         <div className="mt-4 flex gap-2">
                             {/* Future: Edit/Assign buttons */}
-                            <button className="text-blue-600 text-sm hover:underline">Edit</button>
+                            <Link href={`/playlists/${playlist.id}/edit`} className="text-blue-600 text-sm hover:underline">Edit</Link>
                         </div>
                     </div>
                 ))}

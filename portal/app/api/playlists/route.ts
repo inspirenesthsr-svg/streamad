@@ -34,6 +34,10 @@ export async function POST(req: Request) {
     const json = await req.json();
     const schema = z.object({
         name: z.string().min(1),
+        loop: z.boolean().optional(),
+        scaling: z.string().optional(),
+        transition: z.string().optional(),
+        audioEnabled: z.boolean().optional(),
         items: z.array(z.object({
             mediaId: z.string(),
             duration: z.number().min(1)
@@ -51,6 +55,10 @@ export async function POST(req: Request) {
             const pl = await tx.playlist.create({
                 data: {
                     name: parsed.data.name,
+                    loop: parsed.data.loop ?? true,
+                    scaling: parsed.data.scaling ?? "cover",
+                    transition: parsed.data.transition ?? "none",
+                    audioEnabled: parsed.data.audioEnabled ?? false,
                     organizationId: (session.user as any).organizationId,
                 }
             });

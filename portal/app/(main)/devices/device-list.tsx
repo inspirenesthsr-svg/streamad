@@ -32,6 +32,24 @@ export default function DeviceList({ devices, playlists }: { devices: any[], pla
         setIsSaving(false);
     };
 
+    const handleDelete = async (deviceId: string) => {
+        if (!confirm("Are you sure you want to delete this device? This action cannot be undone.")) return;
+
+        try {
+            const res = await fetch(`/api/devices/${deviceId}`, {
+                method: "DELETE",
+            });
+            if (res.ok) {
+                alert("Device deleted");
+                router.refresh();
+            } else {
+                alert("Failed to delete device");
+            }
+        } catch (e) {
+            alert("Error deleting device");
+        }
+    };
+
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {devices.map((device) => {
@@ -41,9 +59,20 @@ export default function DeviceList({ devices, playlists }: { devices: any[], pla
                     <div key={device.id} className="bg-white p-6 rounded-lg shadow border border-gray-200">
                         <div className="flex justify-between items-start mb-4">
                             <h3 className="text-lg font-semibold text-gray-900">{device.name}</h3>
+                            <button
+                                onClick={() => handleDelete(device.id)}
+                                className="text-red-500 hover:text-red-700 p-1"
+                                title="Delete Device"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div className="flex items-center gap-2 mb-4">
                             <span className={`px-2 py-1 text-xs rounded-full ${device.status === 'online' ? 'bg-green-100 text-green-800' :
-                                    device.status === 'playing' ? 'bg-blue-100 text-blue-800' :
-                                        'bg-gray-100 text-gray-800'
+                                device.status === 'playing' ? 'bg-blue-100 text-blue-800' :
+                                    'bg-gray-100 text-gray-800'
                                 }`}>
                                 {device.status}
                             </span>

@@ -1,19 +1,63 @@
-import { useState, useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, TextInput, Button, Image, Dimensions } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { StyleSheet, Text, View, TextInput, Button, Image, Platform, Animated, Dimensions } from 'react-native';
 import { Video, ResizeMode } from 'expo-av';
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
 
-const PORTAL_URL = "http://192.168.1.XX:3000"; // REPLACE WITH YOUR LOCAL IP or PRODUCTION URL
-// Note: Android Emulator cannot access localhost:3000 directly usually, needs 10.0.2.2.
-// But valid LAN IP is safer for real device testing.
+// Helper for error boundary
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
 
-export default function App() {
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.log('App Error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: 'red', fontSize: 20 }}>Something went wrong.</Text>
+          <Text>{this.state.error?.toString()}</Text>
+        </View>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+// Get portal URL from environment variables with fallback
+const PORTAL_URL = Constants.expoConfig?.extra?.EXPO_PUBLIC_PORTAL_URL ||
+  process.env.EXPO_PUBLIC_PORTAL_URL ||
+  "http://localhost:3000";
+
+function MainApp() {
   const [uid, setUid] = useState(null);
   const [inputUid, setInputUid] = useState("");
   const [playlist, setPlaylist] = useState([]);
+  const [config, setConfig] = useState({ loop: true, scaling: 'cover', transition: 'none', audioEnabled: false });
   const [currentIndex, setCurrentIndex] = useState(0);
   const [status, setStatus] = useState("Checking ID...");
   const videoRef = useRef(null);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  // Logging Hook
+  useEffect(() => {
+    if (playlist && playlist.length > 0) {
+      const item = playlist[currentIndex];
+      if (item) {
+        const url = item.url.startsWith('http') ? item.url : `${PORTAL_URL}${item.url.startsWith('/') ? '' : '/'}${item.url}`;
+        console.log(`Playing item ${currentIndex + 1}/${playlist.length}: [${item.type}] ${url}`);
+      }
+    }
+  }, [currentIndex, playlist]);
 
   useEffect(() => {
     checkRegistration();
@@ -30,7 +74,13 @@ export default function App() {
 
   const checkRegistration = async () => {
     try {
-      const storedUid = await SecureStore.getItemAsync('device_uid');
+      let storedUid;
+      if (Platform.OS === 'web') {
+        storedUid = localStorage.getItem('device_uid');
+      } else {
+        storedUid = await SecureStore.getItemAsync('device_uid');
+      }
+
       if (storedUid) {
         setUid(storedUid);
         setStatus("Device Paired: " + storedUid);
@@ -44,7 +94,11 @@ export default function App() {
 
   const register = async () => {
     if (inputUid.length > 0) {
-      await SecureStore.setItemAsync('device_uid', inputUid);
+      if (Platform.OS === 'web') {
+        localStorage.setItem('device_uid', inputUid);
+      } else {
+        await SecureStore.setItemAsync('device_uid', inputUid);
+      }
       setUid(inputUid);
     }
   };
@@ -52,16 +106,15 @@ export default function App() {
   const pollUI = async () => {
     if (!uid) return;
     try {
-      // Use 10.0.2.2 for Android Emulator if running locally on same machine
-      // Or use local IP.
-      // For this code artifact, we assume user configures URL.
       const res = await fetch(`${PORTAL_URL}/api/device/poll?uid=${uid}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.playlist && JSON.stringify(data.playlist) !== JSON.stringify(playlist)) {
-          console.log("New playlist received", data.playlist);
-          setPlaylist(data.playlist);
-          setCurrentIndex(0);
+        // Check if playlist changed or config changed
+        if (data.playlist && (JSON.stringify(data.playlist) !== JSON.stringify(playlist) || JSON.stringify(data.config) !== JSON.stringify(config))) {
+          console.log("New content/config received", data);
+          setPlaylist(data.playlist || []);
+          if (data.config) setConfig(data.config);
+          // Removed forced reset of currentIndex to prevent restarting playback loop
         }
       }
     } catch (e) {
@@ -70,70 +123,130 @@ export default function App() {
   };
 
   const handleNextMedia = () => {
-    setCurrentIndex((prev) => (prev + 1) % playlist.length);
+    if (playlist.length === 0) return;
+
+    if (currentIndex < playlist.length - 1) {
+      setCurrentIndex(prev => prev + 1);
+    } else {
+      if (config.loop) {
+        setCurrentIndex(0);
+      } else {
+        console.log("End of playlist, no loop.");
+      }
+    }
   };
 
-  // Effect to handle duration for images
+  // Timer for content rotation
   useEffect(() => {
-    if (playlist.length === 0) return;
+    if (!playlist || playlist.length === 0) return;
+
+    if (playlist.length === 1 && playlist[0].type === 'video') {
+      return;
+    }
+
     const currentItem = playlist[currentIndex];
 
-    if (currentItem.type === 'image') {
+    if (currentItem && currentItem.type === 'image') {
+      // Fade In
+      if (config.transition === 'fade') {
+        fadeAnim.setValue(0);
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true, // Native driver optional for web but checking
+        }).start();
+      } else {
+        fadeAnim.setValue(1);
+      }
+
       const timer = setTimeout(() => {
         handleNextMedia();
-      }, currentItem.duration * 1000);
+      }, (currentItem.duration || 10) * 1000);
       return () => clearTimeout(timer);
     }
-  }, [currentIndex, playlist]);
+  }, [currentIndex, playlist, config]);
 
+  const windowWidth = Dimensions.get('window').width;
+  const windowHeight = Dimensions.get('window').height;
+
+  const resetRegistration = async () => {
+    if (Platform.OS === 'web') {
+      localStorage.removeItem('device_uid');
+    } else {
+      await SecureStore.deleteItemAsync('device_uid');
+    }
+    setUid(null);
+    setPlaylist([]);
+    setStatus("Reset complete. Please pair again.");
+  };
 
   if (!uid) {
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>StreamAd TV Signage</Text>
+        <Text style={styles.title}>StreamAd Device Registration</Text>
         <Text style={styles.label}>Enter Device UID (Pairing Code):</Text>
         <TextInput
           style={styles.input}
           value={inputUid}
           onChangeText={setInputUid}
-          placeholder="e.g. 123456"
+          placeholder="Enter UID Code (e.g. 1001)"
         />
         <Button title="Register Device" onPress={register} />
+        <Text style={styles.status}>{status}</Text>
       </View>
     );
   }
 
-  if (playlist.length === 0) {
+  if (!playlist || playlist.length === 0) {
     return (
       <View style={styles.container}>
         <Text style={styles.title}>Waiting for Content...</Text>
-        <Text style={styles.label}>Device ID: {uid}</Text>
+        <Text style={{ fontSize: 18, marginBottom: 10 }}>Device Linked: {uid}</Text>
+        <Text style={{ textAlign: 'center', marginBottom: 20 }}>
+          Go to the Portal to create this device and assign a playlist.
+        </Text>
+        <Button title="Check Again" onPress={pollUI} />
+        <View style={{ marginTop: 20 }}>
+          <Button title="Unpair / Reset Device" onPress={resetRegistration} color="red" />
+        </View>
       </View>
     );
   }
 
   const currentItem = playlist[currentIndex];
-  // Construct full URL.
-  // We need to ensure PORTAL_URL and item.url are joined correctly.
-  const mediaUrl = `${PORTAL_URL}${currentItem.url}`;
+
+  const getMediaUrl = (url) => {
+    if (!url) return '';
+    if (url.startsWith('http')) return url;
+    return `${PORTAL_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+  };
+
+  const mediaUrl = currentItem ? getMediaUrl(currentItem.url) : '';
+
+  if (!currentItem) return <View style={styles.container}><Text>Loading item...</Text></View>;
+
+  const resizeMode = config.scaling === 'contain' ? ResizeMode.CONTAIN : ResizeMode.COVER;
 
   return (
-    <View style={styles.fullScreen}>
-      {currentItem.type === 'image' ? (
-        <Image
+    <View style={{ width: windowWidth, height: windowHeight, backgroundColor: 'black' }}>
+      {currentItem.type === 'image' && (
+        <Animated.Image
           source={{ uri: mediaUrl }}
-          style={styles.fullScreen}
-          resizeMode="cover"
+          style={{ width: '100%', height: '100%', opacity: fadeAnim }}
+          resizeMode={config.scaling === 'contain' ? 'contain' : 'cover'}
+          onError={(e) => console.log("Image Load Error:", mediaUrl, e.nativeEvent.error)}
         />
-      ) : (
+      )}
+      {currentItem.type === 'video' && (
         <Video
           ref={videoRef}
-          style={styles.fullScreen}
+          style={{ width: '100%', height: '100%' }}
           source={{ uri: mediaUrl }}
-          useNativeControls={false}
-          resizeMode={ResizeMode.COVER}
-          isLooping={false}
+          resizeMode={resizeMode}
           shouldPlay
+          isLooping={config.loop}
+          isMuted={!config.audioEnabled}
+          onError={(e) => console.log("Video Load Error:", mediaUrl, e)}
           onPlaybackStatusUpdate={status => {
             if (status.didJustFinish) {
               handleNextMedia();
@@ -141,7 +254,21 @@ export default function App() {
           }}
         />
       )}
+      {/* Debug Overlay */}
+      <View style={{ position: 'absolute', bottom: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.5)', padding: 5 }}>
+        <Text style={{ color: 'white', fontSize: 10 }}>
+          {currentIndex + 1}/{playlist.length} | {config.scaling} | {config.transition} | Loop: {config.loop ? 'Y' : 'N'}
+        </Text>
+      </View>
     </View>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <MainApp />
+    </ErrorBoundary>
   );
 }
 
@@ -171,9 +298,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     textAlign: 'center'
   },
-  fullScreen: {
-    width: Dimensions.get('window').width,
-    height: Dimensions.get('window').height,
-    backgroundColor: 'black'
+  status: {
+    marginTop: 20,
+    color: 'gray'
   }
 });

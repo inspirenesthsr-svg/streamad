@@ -1,25 +1,32 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "DxsoStream",
+    "slug": "dxsostream",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#000000"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.streamad.tv"
     },
     "android": {
+      "package": "com.streamad.tv",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#000000"
       },
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ],
       "edgeToEdgeEnabled": true
     },
     "web": {
@@ -27,6 +34,15 @@
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "EXPO_PUBLIC_PORTAL_URL": "http://localhost:3000",
+      "EXPO_PUBLIC_API_TIMEOUT": "30000",
+      "EXPO_PUBLIC_POLL_INTERVAL": "30000",
+      "eas": {
+        "projectId": "56b986d1-d631-4696-a0c7-feeaeac7be91"
+      }
+    },
+    "owner": "inspirenest"
   }
 }

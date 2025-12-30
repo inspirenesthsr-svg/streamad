@@ -7,17 +7,21 @@ export const authConfig = {
     callbacks: {
         authorized({ auth, request: { nextUrl } }) {
             const isLoggedIn = !!auth?.user;
-            const isOnDashboard = nextUrl.pathname.startsWith('/dashboard');
-            if (isOnDashboard) {
-                if (isLoggedIn) return true;
-                return false; // Redirect unauthenticated users to login page
-            } else if (isLoggedIn) {
-                // If logged in and on login page, redirect to dashboard?
-                // Actually next-auth handles redirect if we return Response.redirect here?
-                // But usually middleware does this.
-                // For now, simple protection.
-                return true;
+            // Define protected paths
+            const isOnLogin = nextUrl.pathname.startsWith('/login');
+            // If on login page and logged in, redirect to home
+            if (isOnLogin) {
+                if (isLoggedIn) {
+                    return Response.redirect(new URL('/', nextUrl));
+                }
+                return true; // Allow access to login page
             }
+
+            // For all other pages (except those excluded by middleware regex), require auth
+            if (!isLoggedIn) {
+                return false; // Redirect to login
+            }
+
             return true;
         },
     },

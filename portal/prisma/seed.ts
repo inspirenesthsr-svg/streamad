@@ -15,12 +15,13 @@ async function main() {
         },
     })
 
+    const hashedPassword = await require('bcryptjs').hash('admin123', 10)
     await prisma.user.upsert({
         where: { email: 'admin@streamad.com' },
         update: {},
         create: {
             email: 'admin@streamad.com',
-            password: 'admin', // In production, hash this!
+            password: hashedPassword,
             name: 'Admin User',
             organizationId: org.id,
         },

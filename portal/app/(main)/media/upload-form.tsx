@@ -23,10 +23,16 @@ export default function UploadMediaForm() {
             if (res.ok) {
                 router.refresh();
             } else {
-                alert("Upload failed");
+                const text = await res.text();
+                try {
+                    const json = JSON.parse(text);
+                    alert(`Upload failed: ${json.error}`);
+                } catch {
+                    alert(`Upload failed: ${res.status} ${res.statusText} - ${text.substring(0, 100)}`);
+                }
             }
         } catch (error) {
-            alert("Error uploading file");
+            alert("Error uploading file: " + (error as Error).message);
         }
         setIsUploading(false);
         // Clear input? Difficult with React state if not controlled, but file input is tricky.
